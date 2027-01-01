@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Control de peso</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:;script-src 'self';style-src 'self' 'unsafe-inline';connect-src 'self';form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi peso"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#3f1039"><link rel="apple-touch-icon" href="icono.png"><link rel="icon" href="icono.png"><link rel="stylesheet" href="app.css"></head><body>
+<main>
+<div id="v-peso">
+<header><p id="et">Tu peso real estimado</p><div id="big">–</div><p id="sub"></p></header>
+<div class="c">
+<div id="ini" hidden><h2>Empieza aquí</h2><p>Tus datos se guardan solo en este celular.</p></div>
+<form id="f"><div class="fila"><label>Peso de hoy (kg)<input id="peso" inputmode="decimal" autocomplete="off" placeholder="0.0"></label><button class="pri" id="bg">Guardar</button></div>
+<label class="ck"><input type="checkbox" id="ayu" checked> En ayunas, después de ir al baño</label>
+<details id="otra"><summary>Otra fecha u hora, o cintura</summary><div class="fila"><label>Fecha y hora<input id="cuando" type="datetime-local"></label><label>Cintura (cm)<input id="cin" inputmode="decimal" autocomplete="off"></label></div></details></form>
+<p id="msg" role="status"></p><p id="aviso" hidden></p>
+<div id="kv"></div>
+<div id="prog" hidden><div class="barra"><i id="pb"></i></div><div class="ext"><span id="p0"></span><span id="p1"></span></div></div>
+<h2>Tu avance</h2><div class="seg" id="rango"><button data-n="30">30 días</button><button data-n="90">90 días</button><button data-n="0">Todo</button></div>
+<svg id="g" height="270" role="img" aria-label="Gráfica de tu peso"></svg><p class="nota">Los puntos son tus lecturas. La línea es tu peso real estimado, sin los altibajos del agua y la comida.</p>
+<h2>Registros</h2><div id="hist"></div><button id="mas" hidden>Ver todos</button>
+<h2>Para que sea preciso</h2><ul><li>Pésate al despertar, después de ir al baño y antes de comer o beber.</li><li>Usa la misma báscula, en piso duro y siempre en el mismo lugar.</li><li>Un día suelto puede subir 1 o 2 kg por sal, agua o alcohol. Fíjate en la línea, no en el punto.</li></ul>
+</div></div>
+<div id="v-prop" hidden><header><h1>Propósitos</h1><nav><button id="ant" aria-label="Día anterior">←</button><span id="fecha"></span><button id="sig" aria-label="Día siguiente">→</button></nav><div id="racimo"></div><p id="cuenta"></p></header>
+<div class="c"><form id="pf" class="fila"><label>Pasos del día<input id="pasos" inputmode="numeric" autocomplete="off" placeholder="0"></label><button class="pri">Guardar</button></form><p id="pt" class="nota"></p>
+<h2>Tu semana</h2><table id="sem"></table><p class="nota">Toca un día para abrirlo y corregirlo.</p></div></div>
+<div id="v-aj" hidden><header><h1>Ajustes</h1></header><div class="c">
+<h2>Mi meta</h2><form id="mf"><div class="fila"><label>Peso inicial (kg)<input id="m0" inputmode="decimal"></label><label>Meta (kg)<input id="m1" inputmode="decimal"></label><label>Estatura (cm), opcional<input id="m2" inputmode="decimal"></label></div><button class="pri">Guardar meta</button></form><p id="mm" role="status"></p>
+<h2>Recordatorios</h2><p>Elige hora y días. Después agrégalos a tu calendario: suenan aunque no abras la app.</p><div id="habs"></div>
+<form id="nf" class="fila"><label>Otro propósito<input id="nn" maxlength="28"></label><button>Agregar</button></form>
+<a class="pri" id="ics">Agregar a mi calendario</a><p class="nota">Guárdalos en un calendario nuevo. Si cambias un horario, borra ese calendario y agrégalos otra vez.</p>
+<h2>Copia de seguridad</h2><p>Todo vive solo en este celular. Si borras la app o lo pierdes, se pierden tus datos, así que guarda una copia cada semana.</p><p id="uc" class="nota"></p>
+<div class="bt"><button class="pri" id="exp">Guardar copia</button><button id="csv">Exportar a Excel</button><label class="btn">Recuperar copia<input type="file" id="imp" accept=".json,application/json"></label></div><p id="cm" role="status"></p>
+</div></div>
+<div id="v-cal" hidden><header><h1>Tus recordatorios</h1></header><div class="c"><p>Toca el botón y después «Agregar todo». Elige un calendario nuevo.</p><a class="pri" id="ics2" href="recordatorios.ics">Abrir en Calendario</a><p class="nota">Si no se abre Calendario, <a id="ics3" download="recordatorios.ics">descarga el archivo</a> y ábrelo desde Archivos.</p></div></div>
+</main>
+<nav id="tabs"><button data-v="peso">Peso</button><button data-v="prop">Propósitos</button><button data-v="aj">Ajustes</button></nav>
+<script src="calc.js"></script><script src="app.js"></script></body></html>

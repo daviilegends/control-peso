@@ -5,7 +5,7 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mi peso"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#3f1039"><link rel="apple-touch-icon" href="icono.png"><link rel="icon" href="icono.png"><link rel="stylesheet" href="app.css?v=2"></head><body>
+<meta name="theme-color" content="#3f1039"><link rel="apple-touch-icon" href="icono.png"><link rel="icon" href="icono.png"><link rel="stylesheet" href="app.css?v=3"></head><body>
 <main>
 <div id="v-peso">
 <header><p id="et">Tu peso real estimado</p><div id="big">–</div><p id="sub"></p><p id="nota"></p></header>
@@ -22,13 +22,12 @@
 <h2>Registros</h2><div id="hist"></div><button id="mas" hidden>Ver todos</button>
 <h2>Para que sea preciso</h2><ul><li>Pésate al despertar, después de ir al baño y antes de comer o beber.</li><li>Usa la misma báscula, en piso duro y siempre en el mismo lugar.</li><li>Un día suelto puede subir 1 o 2 kg por sal, agua o alcohol. Fíjate en la línea, no en el punto.</li></ul>
 </div></div>
-<div id="v-prop" hidden><header><h1>Propósitos</h1><nav><button id="ant" aria-label="Día anterior">←</button><span id="fecha"></span><button id="sig" aria-label="Día siguiente">→</button></nav><div id="racimo"></div><p id="cuenta"></p></header>
-<div class="c"><section id="agua"><h2 style="margin-top:0">Agua</h2><b id="ag"></b><div class="barra"><i id="ab"></i></div><div class="bt" style="margin-top:12px"><button class="pri" id="a1">+ 1 vaso (250 ml)</button><button class="pri" id="a2">+ 500 ml</button><button id="am">Quitar 250</button></div></section>
+<div id="v-prop" hidden><header><h1>Propósitos</h1><nav><button id="ant" aria-label="Día anterior">←</button><span id="fecha"></span><button id="sig" aria-label="Día siguiente">→</button></nav><p id="cuenta"></p><div class="barra dia"><i id="cb"></i></div></header>
+<div class="c"><ul id="lista"></ul><p class="nota">Desliza para marcar. Toca para ver el detalle.</p>
 <details class="ayuda"><summary>Me están dando ganas de atracarme</summary><ol><li>¿Cuándo comiste? Si ya pasaron 3 o 4 horas, es hambre: come algo completo, con proteína.</li><li>Si no es hambre, toma agua y cambia de lugar 10 minutos: camina, báñate o llámale a alguien.</li><li>Si todavía lo quieres, sírvete una porción en un plato, siéntate y cómela despacio. No está prohibido.</li><li>Si ya pasó, no compenses. La siguiente comida es normal, sin saltártela.</li></ol><p>Si te pasa seguido, sientes que no puedes parar o te deja con mucha culpa, no es falta de voluntad y tiene tratamiento. Platícalo con un médico o psicólogo. En México, la Línea de la Vida atiende gratis las 24 horas: <a href="tel:8009112000">800 911 2000</a>.</p></details>
-<h2>Pasos</h2><form id="pf" class="fila"><label>Pasos del día<input id="pasos" inputmode="numeric" autocomplete="off" placeholder="0"></label><button class="pri">Guardar</button></form><p id="pt" class="nota"></p>
 <h2>Tu semana</h2><table id="sem"></table><p class="nota">Toca un día para abrirlo y corregirlo.</p></div></div>
 <div id="v-aj" hidden><header><h1>Ajustes</h1></header><div class="c">
-<h2>Mi meta</h2><form id="mf"><div class="fila"><label>Peso inicial (kg)<input id="m0" inputmode="decimal"></label><label>Meta (kg)<input id="m1" inputmode="decimal"></label><label>Estatura (cm), opcional<input id="m2" inputmode="decimal"></label></div><button class="pri">Guardar meta</button></form><label style="margin-top:16px;max-width:240px">Agua al día (litros)<input id="ma" inputmode="decimal"></label><p class="nota">Si tu médico te limita los líquidos, usa la cantidad que te indicó.</p><p id="mm" role="status"></p>
+<h2>Mis datos</h2><form id="mf"><div class="fila"><label>Peso inicial (kg)<input id="m0" inputmode="decimal"></label><label>Meta (kg)<input id="m1" inputmode="decimal"></label><label>Estatura (cm)<input id="m2" inputmode="decimal"></label><label>Edad<input id="m3" inputmode="numeric"></label></div><button class="pri">Guardar</button></form><p id="pi" class="nota"></p><label style="margin-top:16px;max-width:240px">Agua al día (litros)<input id="ma" inputmode="decimal"></label><p class="nota">Si tu médico te limita los líquidos, usa la cantidad que te indicó.</p><p id="mm" role="status"></p>
 <h2>Recordatorios</h2><p>Elige horas y días. Después agrégalos a tu calendario: aparecen en la pantalla de bloqueo aunque no abras la app.</p><p id="na" class="nota"></p><div id="habs"></div>
 <form id="nf" class="fila"><label>Otro propósito<input id="nn" maxlength="28"></label><button>Agregar</button></form>
 <a class="pri" id="ics">Agregar a mi calendario</a><p class="nota">Guárdalos en un calendario nuevo y revisa que Calendario tenga permiso en Ajustes del iPhone, Notificaciones. Si cambias un horario, borra ese calendario y agrégalos otra vez.</p>
@@ -37,5 +36,6 @@
 </div></div>
 <div id="v-cal" hidden><header><h1>Tus recordatorios</h1></header><div class="c"><p>Toca el botón y después «Agregar todo». Elige un calendario nuevo.</p><a class="pri" id="ics2" href="recordatorios.ics">Abrir en Calendario</a><p class="nota">Si no se abre Calendario, <a id="ics3" download="recordatorios.ics">descarga el archivo</a> y ábrelo desde Archivos.</p></div></div>
 </main>
+<dialog id="hoja" aria-labelledby="ht"><button id="hx" aria-label="Cerrar">×</button><div id="hojac"></div></dialog>
 <nav id="tabs"><button data-v="peso">Peso</button><button data-v="prop">Propósitos</button><button data-v="aj">Ajustes</button></nav>
-<script src="calc.js?v=2"></script><script src="mensajes.js?v=2"></script><script src="xlsx.js?v=2"></script><script src="app.js?v=2"></script></body></html>
+<script src="calc.js?v=3"></script><script src="mensajes.js?v=3"></script><script src="xlsx.js?v=3"></script><script src="app.js?v=3"></script></body></html>

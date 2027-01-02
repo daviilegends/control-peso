@@ -12,8 +12,8 @@ const AV = ['nota', 'luces', 'copia']; // solo avisan, no se marcan
 const aH = a => a.map(([id, n, hs, d]) => ({ id, n, hs: [...hs], d: [...d] }));
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const limpio = o => { // valida datos de una copia o del enlace
-  const r = { v: 2, agua: 2000, inicio: null, meta: null, alt: null, pesos: [], dias: {}, hab: aH(BASE), copia: null }, ok = (n, a, b) => typeof n === 'number' && n >= a && n <= b;
-  if (ok(o.inicio, 30, 300)) r.inicio = o.inicio; if (ok(o.meta, 30, 300)) r.meta = o.meta; if (ok(o.alt, 120, 230)) r.alt = o.alt; if (ok(o.agua, 500, 5000)) r.agua = o.agua; if (ok(o.copia, 0, 1e14)) r.copia = o.copia;
+  const r = { v: 2, agua: 2000, inicio: null, meta: null, alt: null, edad: null, pesos: [], dias: {}, hab: aH(BASE), copia: null }, ok = (n, a, b) => typeof n === 'number' && n >= a && n <= b;
+  if (ok(o.inicio, 30, 300)) r.inicio = o.inicio; if (ok(o.meta, 30, 300)) r.meta = o.meta; if (ok(o.alt, 120, 230)) r.alt = o.alt; if (ok(o.edad, 14, 100)) r.edad = o.edad; if (ok(o.agua, 500, 5000)) r.agua = o.agua; if (ok(o.copia, 0, 1e14)) r.copia = o.copia;
   for (const p of Array.isArray(o.pesos) ? o.pesos : []) if (p && ok(p.t, 1e12, 1e13) && (ok(p.kg, 30, 300) || ok(p.cin, 40, 250))) { const q = { t: p.t, ayu: !!p.ayu }; if (ok(p.kg, 30, 300)) q.kg = p.kg; if (ok(p.cin, 40, 250)) q.cin = p.cin; r.pesos.push(q); }
   for (const [k, v] of Object.entries(o.dias || {})) if (/^\d{4}-\d\d-\d\d$/.test(k) && v) { r.dias[k] = {}; for (const [a, b] of Object.entries(v)) if (/^[a-z0-9]+$/.test(a) && (typeof b === 'boolean' || ok(b, 0, 2e5))) r.dias[k][a] = b; }
   const h = (Array.isArray(o.hab) ? o.hab : []).filter(h => h && /^[a-z0-9]+$/.test(h.id) && typeof h.n === 'string' && Array.isArray(h.d)).map(h => ({ id: h.id, n: h.n.slice(0, 28), hs: [...new Set((Array.isArray(h.hs) ? h.hs : [h.h]).filter(x => HORA.test(x)))].sort(), d: T.filter(x => h.d.includes(x)) })).filter(h => h.hs.length);
@@ -98,27 +98,70 @@ $('mas').onclick = () => { todos = true; pinta(); };
 document.querySelectorAll('#rango button').forEach(b => b.onclick = () => { rango = +b.dataset.n; graf(Calc.porDia(conKg())); });
 
 // Propósitos
-const hecho = (h, k) => h.id === 'pasos' ? (S.dias[k]?.pasos || 0) >= 1e4 : h.id === 'agua' ? (S.dias[k]?.agua || 0) >= S.agua : h.id === 'peso' ? conKg().some(r => key(new Date(r.t)) === k) : !!S.dias[k]?.[h.id], toca = (h, k) => h.d.includes(fe(k).getDay());
+// Los que se miden (pasos, agua) también se pueden marcar a mano: queda en <id>ok, sin inventar el dato
+const META = { pasos: () => 1e4, agua: () => S.agua }, dd = k => S.dias[k] || {}, miles = n => n.toLocaleString('es-MX');
+const medido = (h, k) => h.id === 'peso' ? conKg().some(r => key(new Date(r.t)) === k) : !!META[h.id] && (dd(k)[h.id] || 0) >= META[h.id]();
+const hecho = (h, k) => medido(h, k) || (h.id !== 'peso' && !!dd(k)[META[h.id] ? h.id + 'ok' : h.id]), toca = (h, k) => h.d.includes(fe(k).getDay());
 const racha = h => { let k = hoy(), r = 0; if (!hecho(h, k)) k = mas(k, -1); for (let i = 0; i < 800; i++, k = mas(k, -1)) { if (hecho(h, k)) r++; else if (toca(h, k)) break; } return r; };
-const litros = n => +(n / 1000).toFixed(2) + ' L';
+const litros = n => +(n / 1000).toFixed(2) + ' L', pon = (k, v) => { (S.dias[dia] ||= {})[k] = v; return guarda(); };
+// true si cambió; lo ya medido no se puede desmarcar y el peso necesita su número
+const alterna = h => h.id !== 'peso' && !medido(h, dia) && pon(META[h.id] ? h.id + 'ok' : h.id, !hecho(h, dia));
+const dato = h => { const v = dd(dia); if (h.id === 'agua') return litros(v.agua || 0); if (h.id === 'pasos') return miles(v.pasos || 0);
+  if (h.id === 'peso') { const r = conKg().filter(r => key(new Date(r.t)) === dia).pop(); return r ? fk(r.kg) + ' kg' : ''; }
+  if (h.id === 'gym' && v.gymmin) return v.gymmin + ' min'; if (h.id === 'dormir' && v.dormirh) return v.dormirh + ' h';
+  const r = racha(h); return r > 1 ? r + ' días seguidos' : toca(h, dia) ? '' : 'opcional'; };
+// Deslizar a cualquier lado marca; tocar abre el detalle
+function desliza(li, b, id) { const h = () => S.hab.find(x => x.id === id); let x0 = null, y0, dx = 0, mov = false, tras = 0;
+  const fin = ok => { if (x0 === null) return; x0 = null; li.classList.remove('mueve', 'listo'); b.style.transform = ''; if (mov) tras = Date.now(); if (ok && mov && Math.abs(dx) > umbral() && h()) { if (id === 'peso' && !medido(h(), dia)) abreHoja(h()); else alterna(h()); } mov = false; dx = 0; };
+  const umbral = () => Math.min(110, li.clientWidth * .28);
+  b.onpointerdown = e => { if (e.button || !e.isPrimary) return; x0 = e.clientX; y0 = e.clientY; dx = 0; mov = false; };
+  b.onpointermove = e => { if (x0 === null) return; dx = e.clientX - x0; if (!mov) { if (Math.abs(e.clientY - y0) > 12 && Math.abs(e.clientY - y0) > Math.abs(dx)) { x0 = null; return; } if (Math.abs(dx) < 8) return; mov = true; try { b.setPointerCapture(e.pointerId); } catch { } li.classList.add('mueve'); }
+    b.style.transform = 'translateX(' + dx + 'px)'; li.classList.toggle('der', dx < 0); li.classList.toggle('listo', Math.abs(dx) > umbral()); };
+  b.onpointerup = () => fin(true); b.onpointercancel = () => fin(false);
+  b.onclick = () => { if (Date.now() - tras > 350 && h()) abreHoja(h()); }; }
 function pintaProp() {
   const H = S.hab.filter(h => !AV.includes(h.id)), f = JSON.stringify(S.hab.map(h => [h.id, h.n, h.hs.length]));
-  if (f !== firma) { firma = f; const filas = []; let n = H.length, w = 3; while (n > 0) { filas.push(Math.min(w, n)); n -= w; w = 5 - w; } let i = 0;
-    $('racimo').replaceChildren(...filas.map(w => { const r = el('div', 'rf'); for (let j = 0; j < w; j++) { const h = H[i++], b = el('button', 'uva'); b.id = 'u-' + h.id; b.append(el('span', '', h.n), el('small')); b.onclick = () => { if (h.id === 'pasos') $('pasos').focus(); else if (h.id === 'peso') ver('peso'); else if (h.id === 'agua') $('agua').scrollIntoView({ block: 'center' }); else { (S.dias[dia] ||= {})[h.id] = !hecho(h, dia); guarda(); } }; r.append(b); } return r; })); pintaHabs(); }
+  if (f !== firma) { firma = f; $('lista').replaceChildren(...H.map(h => { const li = el('li'), b = el('button', 'fh'), g = el('span', 'tras'); b.id = 'u-' + h.id; b.append(el('i'), el('span', '', h.n), el('small')); li.append(g, b); desliza(li, b, h.id); return li; })); pintaHabs(); }
   $('fecha').textContent = (dia === hoy() ? 'Hoy, ' : '') + fd(fe(dia), dia === hoy() ? { day: 'numeric', month: 'long' } : { weekday: 'long', day: 'numeric', month: 'short' }); $('sig').disabled = dia >= hoy();
-  for (const h of H) { const b = $('u-' + h.id), s = hecho(h, dia), r = racha(h); b.setAttribute('aria-pressed', s); b.classList.toggle('no', !toca(h, dia)); b.lastChild.textContent = h.id === 'agua' && !s ? litros(S.dias[dia]?.agua || 0) : h.id === 'pasos' && !s ? (S.dias[dia]?.pasos || 0).toLocaleString('es-MX') : r > 1 ? 'racha: ' + r : s ? 'hecho' : toca(h, dia) ? '' : 'opcional'; }
-  const q = H.filter(h => toca(h, dia)), c = q.filter(h => hecho(h, dia)).length, p = S.dias[dia]?.pasos || 0; $('cuenta').textContent = q.length && c === q.length ? 'Racimo completo. Cumpliste todo el día.' : c + ' de ' + q.length + ' cumplidos';
-  const ag = S.dias[dia]?.agua || 0; $('ag').textContent = litros(ag) + ' de ' + litros(S.agua); $('ab').style.width = Math.min(100, ag / S.agua * 100) + '%'; $('am').disabled = !ag;
-  if (document.activeElement !== $('pasos')) $('pasos').value = p || ''; $('pt').textContent = p >= 1e4 ? 'Meta de 10,000 cumplida.' : 'Te faltan ' + (1e4 - p).toLocaleString('es-MX') + ' pasos.';
+  for (const h of H) { const b = $('u-' + h.id), s = hecho(h, dia), d = dato(h); b.classList.toggle('ya', s); b.classList.toggle('no', !toca(h, dia)); b.lastChild.textContent = d; b.setAttribute('aria-label', h.n + (s ? ', cumplido' : ', pendiente') + (d ? ', ' + d : '') + '. Abrir detalle'); b.previousSibling.textContent = h.id === 'peso' && !s ? 'Anotar' : medido(h, dia) ? 'Cumplido' : s ? 'Desmarcar' : 'Hecho'; }
+  const q = H.filter(h => toca(h, dia)), c = q.filter(h => hecho(h, dia)).length; $('cuenta').textContent = q.length && c === q.length ? 'Cumpliste todo el día.' : c + ' de ' + q.length + ' cumplidos'; $('cb').style.width = (q.length ? c / q.length * 100 : 0) + '%';
   const lu = mas(dia, -((fe(dia).getDay() + 6) % 7)), D = T.map(i => mas(lu, i)), tr = el('tr'); tr.append(el('th'));
   D.forEach(k => { const th = el('th'), b = el('button', '', LT[fe(k).getDay()] + ' ' + fe(k).getDate()); b.setAttribute('aria-pressed', k === dia); b.disabled = k > hoy(); b.onclick = () => { dia = k; pinta(); }; th.append(b); tr.append(th); });
   $('sem').replaceChildren(tr, ...H.map(h => { const r = el('tr'); r.append(el('th', '', h.n)); D.forEach(k => { const td = el('td'), s = hecho(h, k), i = el('i', s ? 'si' : toca(h, k) ? '' : 'no'); i.setAttribute('role', 'img'); i.setAttribute('aria-label', s ? 'cumplido' : 'sin marcar'); td.append(i); r.append(td); }); return r; }));
+  if ($('hoja').open) refresca();
 }
 $('ant').onclick = () => { dia = mas(dia, -1); pinta(); }; $('sig').onclick = () => { if (dia < hoy()) dia = mas(dia, 1); pinta(); };
-$('pf').onsubmit = e => { e.preventDefault(); const n = +$('pasos').value.replace(/\D/g, ''); if (n > 2e5) return $('pt').textContent = 'Revisa el número de pasos.'; $('pasos').blur(); (S.dias[dia] ||= {}).pasos = n; guarda(); };
 
-const bebe = n => { const d = S.dias[dia] ||= {}; d.agua = Math.max(0, Math.min(1e4, (d.agua || 0) + n)); guarda(); };
-$('a1').onclick = () => bebe(250); $('a2').onclick = () => bebe(500); $('am').onclick = () => bebe(-250);
+// Detalle de un propósito. Se arma una vez al abrir; refresca() solo cambia valores.
+const CH = { gym: [['gympierna', 'Pierna'], ['gymempuje', 'Pecho y hombro'], ['gymtiron', 'Espalda y brazo'], ['gymcardio', 'Cardio']], comer: [['comerdes', 'Desayuno'], ['comercom', 'Comida'], ['comercen', 'Cena']] };
+const NU = { gym: ['gymmin', 'Minutos de entrenamiento', 1, 600], dormir: ['dormirh', 'Horas que dormiste', .5, 16] };
+let refresca = () => { };
+// Texto del atajo de Salud: un número (hoy) o renglones 2027-01-31=8423
+function leePasos(t) { const o = {}, n = x => { const m = String(x).trim().match(/^(\d{1,3}(?:[.,\s]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?(?:\s*[a-zá-ú]+)?$/i); const v = m ? +m[1].replace(/\D/g, '') : NaN; return v <= 2e5 ? v : NaN; };
+  const L = String(t).trim().split(/\n+/); if (L.length === 1 && !L[0].includes('=')) { const v = n(L[0]); return isNaN(v) ? null : { [hoy()]: v }; }
+  for (const l of L) { const m = l.trim().match(/^(\d{4}-\d\d-\d\d)\s*=\s*(.+)$/), v = m ? n(m[2]) : NaN; if (!isNaN(v) && m[1] <= hoy()) o[m[1]] = v; } return Object.keys(o).length ? o : null; }
+function abreHoja(h) {
+  const id = h.id, X = $('hojac'), R = [], ti = el('h2', '', h.n), su = el('p', 'nota'), ms = el('p', 'hm'); ti.id = 'ht'; ms.setAttribute('role', 'status'); X.replaceChildren(ti, su); R.push(() => su.textContent = (dia === hoy() ? 'Hoy' : fd(fe(dia))) + (racha(h) > 1 ? ', ' + racha(h) + ' días seguidos' : ''));
+  const boton = (t, c, f) => { const b = el('button', c, t); b.type = 'button'; b.onclick = f; return b; }, fila = (...a) => { const d = el('div', 'bt'); d.append(...a); X.append(d); return d; };
+  const campo = (t, modo, val, f) => { const F = el('form', 'fila'), l = el('label', '', t), q = el('input'); q.inputMode = modo; q.autocomplete = 'off'; l.append(q); F.append(l, el('button', 'pri', 'Guardar')); let suc = false; q.oninput = () => suc = true; F.onsubmit = e => { e.preventDefault(); const t = q.value; suc = false; if (!f(t)) { suc = true; q.value = t; } else { q.blur(); ms.textContent = 'Guardado.'; } }; X.append(F); R.push(() => { if (!suc && document.activeElement !== q) q.value = val() || ''; }); };
+  if (META[id]) { const b = el('div', 'gr'), ba = el('div', 'barra'), i = el('i'), no = el('p', 'nota'); ba.append(i); X.append(b, ba, no);
+    R.push(() => { const v = dd(dia)[id] || 0, m = META[id](), u = id === 'agua' ? litros : miles; b.textContent = u(v); i.style.width = Math.min(100, v / m * 100) + '%'; no.textContent = v >= m ? 'Meta de ' + u(m) + ' cumplida.' : 'Te faltan ' + u(m - v) + ' para ' + u(m) + '.'; }); }
+  if (id === 'agua') { const mueve = n => () => pon('agua', Math.max(0, Math.min(1e4, (dd(dia).agua || 0) + n))); fila(boton('+ 250 ml', 'pri', mueve(250)), boton('+ 500 ml', 'pri', mueve(500)), boton('Quitar 250', '', mueve(-250))); }
+  if (id === 'pasos') {
+    const a = el('a', 'btn', 'Leer de Salud'); a.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Pasos de hoy');
+    fila(a, boton('Pegar pasos', 'pri', async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return ms.textContent = 'No se pudo leer lo copiado. Escribe el número aquí abajo.'; } const o = leePasos(t); if (!o) return ms.textContent = 'Lo copiado no son pasos. Toca primero Leer de Salud.'; for (const k in o) (S.dias[k] ||= {}).pasos = o[k]; if (guarda()) ms.textContent = o[hoy()] != null ? 'Hoy llevas ' + miles(o[hoy()]) + ' pasos.' : 'Pasos guardados.'; }));
+    campo('Pasos del día', 'numeric', () => dd(dia).pasos, v => { const n = +v.replace(/\D/g, ''); if (n > 2e5) { ms.textContent = 'Revisa el número de pasos.'; return false; } return pon('pasos', n); });
+    const D = el('details'), o = el('ol'); D.append(el('summary', '', 'Conectar con Salud (una sola vez)')); ['Abre la app Atajos y toca + para crear uno nuevo.', 'Agrega la acción «Buscar muestras de salud». Elige Pasos y agrega el filtro: Fecha de inicio es hoy.', 'Agrega «Calcular estadísticas» y elige Suma.', 'Agrega «Copiar al portapapeles».', 'Ponle de nombre exactamente: Pasos de hoy', 'Tócalo una vez y permite el acceso a Salud.'].forEach(x => o.append(el('li', '', x)));
+    D.append(o, el('p', 'nota', 'Después, cada día: toca Leer de Salud, regresa aquí y toca Pegar pasos.')); X.append(D); }
+  if (id === 'peso') { const g = el('div', 'gr'); X.append(g); R.push(() => g.textContent = dato(h) || 'Sin pesar'); if (dia === hoy()) campo('Peso (kg)', 'decimal', () => '', v => { const n = num(v); if (!n || n < 30 || n > 300) { ms.textContent = 'Escríbelo en kilos, por ejemplo 82.4.'; return false; } const u = conKg().pop(); if (u && Math.abs(u.kg - n) > 3 && ms.dataset.c !== v) { ms.dataset.c = v; ms.textContent = 'Es muy distinto a tu último registro de ' + fk(u.kg) + ' kg. Si es correcto, toca Guardar otra vez.'; return false; } S.pesos.push({ t: Date.now(), ayu: true, kg: Math.round(n * 100) / 100 }); S.pesos.sort((a, b) => a.t - b.t); S.inicio ??= S.pesos[0].kg ?? n; return guarda(); }); fila(boton('Ver mi avance', '', () => { $('hoja').close(); ver('peso'); })); }
+  if (CH[id]) { const P = CH[id].map(([k, t]) => { const b = boton(t, 'chip', () => pon(k, !dd(dia)[k])); R.push(() => b.setAttribute('aria-pressed', !!dd(dia)[k])); return b; }); X.append(el('p', 'nota', id === 'gym' ? '¿Qué entrenaste?' : '¿Cuáles comiste bien?')); fila(...P); }
+  if (NU[id]) { const [k, t, lo, hi] = NU[id]; campo(t, 'decimal', () => dd(dia)[k], v => { const n = num(v); if (n === null || n < lo || n > hi) { ms.textContent = 'Escribe un número entre ' + lo + ' y ' + hi + '.'; return false; } if (id === 'gym') (S.dias[dia] ||= {}).gym = true; return pon(k, n); }); }
+  X.append(ms);
+  if (id !== 'peso') { const b = boton('', 'ancho', () => alterna(h)); X.append(b); R.push(() => { const s = hecho(h, dia); b.textContent = medido(h, dia) ? 'Cumplido' : s ? 'Desmarcar' : 'Marcar como hecho'; b.disabled = medido(h, dia); b.classList.toggle('pri', !s); }); }
+  const S7 = el('div', 's7'); X.append(el('p', 'nota', 'Últimos 7 días'), S7); R.push(() => S7.replaceChildren(...T.map(i => { const k = mas(dia, i - 6), d = el('div'), c = el('i', hecho(h, k) ? 'si' : ''), v = dd(k)[id]; d.append(c, el('span', '', LT[fe(k).getDay()])); if (META[id]) { const m = META[id](); c.className = 'col' + (hecho(h, k) ? ' si' : ''); c.style.height = 6 + Math.min(1, (v || 0) / m) * 64 + 'px'; } d.setAttribute('aria-label', fd(fe(k)) + (hecho(h, k) ? ', cumplido' : ', sin cumplir')); return d; })));
+  refresca = () => R.forEach(f => f()); refresca(); if (!$('hoja').open) $('hoja').showModal(); $('hoja').scrollTop = 0;
+}
+$('hx').onclick = () => $('hoja').close(); $('hoja').onclick = e => { if (e.target === $('hoja')) $('hoja').close(); }; $('hoja').onclose = () => refresca = () => { };
 
 // Ajustes
 function pintaHabs() {
@@ -130,7 +173,8 @@ function pintaHabs() {
     r.append(el('strong', '', h.n), t, d); return r; }));
 }
 function pintaAj() {
-  if (!$('mf').contains(document.activeElement) && !sucia) { $('m0').value = S.inicio ?? ''; $('m1').value = S.meta ?? ''; $('m2').value = S.alt ?? ''; }
+  if (!$('mf').contains(document.activeElement) && !sucia) { $('m0').value = S.inicio ?? ''; $('m1').value = S.meta ?? ''; $('m2').value = S.alt ?? ''; $('m3').value = S.edad ?? ''; }
+  const imc = S.alt && conKg().length ? conKg().pop().kg / (S.alt / 100) ** 2 : 0; $('pi').textContent = [S.alt && 'Rango de peso saludable para tu estatura: ' + f1(18.5 * (S.alt / 100) ** 2) + ' a ' + f1(24.9 * (S.alt / 100) ** 2) + ' kg.', imc && 'Tu IMC hoy: ' + f1(imc) + '.', S.edad && 'Para caminar a buen paso, busca un pulso de ' + Math.round((220 - S.edad) * .64) + ' a ' + Math.round((220 - S.edad) * .76) + '.'].filter(Boolean).join(' ');
   if (document.activeElement !== $('ma')) $('ma').value = S.agua / 1000;
   const xd = T.map(d => S.hab.reduce((s, h) => s + (h.d.includes(d) ? h.hs.length : 0), 0)), mn = Math.min(...xd), mx = Math.max(...xd); $('na').textContent = 'Son ' + (mn === mx ? mx : 'de ' + mn + ' a ' + mx) + ' avisos al día. Si te parecen muchos, quita horas o días.';
   const A = Object.keys(autos()).sort().reverse(); $('au').replaceChildren(...A.map(k => { const b = el('button', '', fd(fe(k))); b.onclick = () => { try { cambia(limpio(abreTxt(autos()[k])), 'Volviste a como estabas al empezar el ' + fd(fe(k)) + '.'); } catch { $('cm').textContent = 'Esa copia no se pudo leer.'; } }; return b; })); $('aud').hidden = !A.length;
@@ -138,10 +182,11 @@ function pintaAj() {
   $('ics').href = (matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'x-safari-' : '') + location.href.split('#')[0] + '#a=' + a64(S.hab);
 }
 $('mf').oninput = () => sucia = true;
-$('mf').onsubmit = e => { e.preventDefault(); const a = num($('m0').value), m = num($('m1').value), h = $('m2').value.trim() ? num($('m2').value) : undefined, say = t => $('mm').textContent = t;
+$('mf').onsubmit = e => { e.preventDefault(); const a = num($('m0').value), m = num($('m1').value), h = $('m2').value.trim() ? num($('m2').value) : undefined, ed = $('m3').value.trim() ? num($('m3').value) : null, say = t => $('mm').textContent = t;
   if (!a || !m || a < 30 || a > 300 || m < 30 || m > 300) return say('Escribe tu peso inicial y tu meta en kilos.'); if (h === null || h < 120 || h > 230) return say('Escribe la estatura en centímetros, por ejemplo 175.');
+  if ($('m3').value.trim() && !(ed >= 14 && ed <= 100)) return say('Revisa tu edad.');
   if (h && m < 18.5 * (h / 100) ** 2) return say('Esa meta queda por debajo de un peso saludable para tu estatura. El mínimo es ' + f1(18.5 * (h / 100) ** 2) + ' kg.');
-  S.inicio = a; S.meta = m; S.alt = h ?? null; sucia = false; if (guarda()) say('Meta guardada.'); };
+  S.inicio = a; S.meta = m; S.alt = h ?? null; S.edad = ed; sucia = false; if (guarda()) say('Datos guardados.'); };
 $('nf').onsubmit = e => { e.preventDefault(); const n = $('nn').value.trim(); if (!n) return; S.hab.push({ id: 'x' + Date.now(), n, hs: ['20:00'], d: [...T] }); if (guarda()) $('nn').value = ''; };
 async function saca(nom, tipo, txt) { const f = new File([txt], nom, { type: tipo });
   if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === 'AbortError') return false; } }
@@ -151,12 +196,12 @@ const serie = (d, h) => ({ f: Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(
 function libro() {
   const P = Calc.porDia(conKg()), M = S.hab.filter(h => !['peso', 'agua', 'pasos', ...AV].includes(h.id)), ks = [...new Set([...Object.keys(S.dias), ...S.pesos.map(r => key(new Date(r.t)))])].sort();
   return XLSX.crea([{ n: 'Peso', filas: [['Fecha', 'Hora', 'Peso (kg)', 'Cintura (cm)', 'En ayunas'], ...S.pesos.map(r => { const t = new Date(r.t); return [serie(t), { f: (t.getHours() * 60 + t.getMinutes()) / 1440, e: 2 }, r.kg, r.cin, r.ayu ? 'sí' : 'no']; })] },
-    { n: 'Días', filas: [['Fecha', 'Peso real estimado (kg)', 'Agua (ml)', 'Pasos', ...M.map(h => h.n)], ...ks.map(k => { const d = fe(k), e = P.some(p => p.d === Calc.num(d)) ? Calc.estima(P, Calc.num(d)) : null, D = S.dias[k] || {}; return [serie(d), e ? +e.kg.toFixed(2) : null, D.agua, D.pasos, ...M.map(h => D[h.id] ? 'sí' : 'no')]; })] }]); }
+    { n: 'Días', filas: [['Fecha', 'Peso real estimado (kg)', 'Agua (ml)', 'Pasos', 'Gimnasio (min)', 'Sueño (h)', ...M.map(h => h.n)], ...ks.map(k => { const d = fe(k), e = P.some(p => p.d === Calc.num(d)) ? Calc.estima(P, Calc.num(d)) : null, D = S.dias[k] || {}; return [serie(d), e ? +e.kg.toFixed(2) : null, D.agua, D.pasos, D.gymmin, D.dormirh, ...M.map(h => D[h.id] ? 'sí' : 'no')]; })] }]); }
 $('csv').onclick = () => saca('control-peso-' + hoy() + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', libro());
 // Cambia todos los datos y deja deshacerlo
 function cambia(n, txt) { const antes = JSON.stringify(S); S = n; sucia = false; if (!guarda()) { S = JSON.parse(antes); return; } $('cm').textContent = txt + ' '; const b = el('button', '', 'Deshacer'); b.onclick = () => { S = limpio(JSON.parse(antes)); guarda(); $('cm').textContent = 'Se dejó como estaba.'; }; $('cm').append(b); }
 // Une dos historiales sin perder nada; si un mismo dato difiere, gana el del celular
-function une(a, b) { const r = limpio(JSON.parse(JSON.stringify(a))), m = new Map(b.pesos.concat(a.pesos).map(p => [p.t, p])); r.pesos = [...m.values()].sort((x, y) => x.t - y.t); for (const [k, v] of Object.entries(b.dias)) r.dias[k] = { ...v, ...r.dias[k] }; r.inicio ??= b.inicio; r.meta ??= b.meta; r.alt ??= b.alt; for (const h of b.hab) if (!r.hab.some(x => x.id === h.id)) r.hab.push(h); return r; }
+function une(a, b) { const r = limpio(JSON.parse(JSON.stringify(a))), m = new Map(b.pesos.concat(a.pesos).map(p => [p.t, p])); r.pesos = [...m.values()].sort((x, y) => x.t - y.t); for (const [k, v] of Object.entries(b.dias)) r.dias[k] = { ...v, ...r.dias[k] }; r.inicio ??= b.inicio; r.meta ??= b.meta; r.alt ??= b.alt; r.edad ??= b.edad; for (const h of b.hab) if (!r.hab.some(x => x.id === h.id)) r.hab.push(h); return r; }
 $('imp').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const c = $('cm'); try {
   const o = abreTxt(await f.text()), n = limpio(o), mal = o.pesos.length - n.pesos.length; c.textContent = 'La copia trae ' + n.pesos.length + ' pesadas y ' + Object.keys(n.dias).length + ' días de propósitos. ' + (mal ? mal + ' registros dañados se omiten. ' : '');
   const a = el('button', 'pri', 'Unir con lo que tengo'), b = el('button', '', 'Reemplazar todo'); a.onclick = () => cambia(une(S, n), 'Listo, se unieron los dos historiales.'); b.onclick = () => cambia(n, 'Listo, se recuperó la copia completa.');

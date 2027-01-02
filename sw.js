@@ -1,4 +1,4 @@
-const V = 'app-2', F = ['./', 'index.html', 'app.css', 'calc.js', 'mensajes.js', 'xlsx.js', 'app.js', 'icono.png'];
+const V = 'app-3', F = ['./', 'index.html', 'app.css', 'calc.js', 'mensajes.js', 'xlsx.js', 'app.js', 'icono.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('app-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 // Primero la red, para recibir mejoras; sin internet, la copia guardada.
